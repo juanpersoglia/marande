@@ -16,6 +16,7 @@ export const nextTallerId = (ids: string[]) => `TAL-${pad(nextNumber(ids, /^TAL-
 export const nextEvolucionId = (ids: string[]) => `EVO-${pad(nextNumber(ids, /^EVO-(\d+)$/), 4)}`;
 export const nextAreaId = (ids: string[]) => `ARE-${pad(nextNumber(ids, /^ARE-(\d+)$/), 2)}`;
 export const nextMedicacionId = (ids: string[]) => `MED-${pad(nextNumber(ids, /^MED-(\d+)$/), 4)}`;
+export const nextReunionId = (ids: string[]) => `REU-${pad(nextNumber(ids, /^REU-(\d+)$/), 4)}`;
 export const nextAddendaId = (ids: string[]) => `ADD-${pad(nextNumber(ids, /^ADD-(\d+)$/), 4)}`;
 
 /** FAC-AAAA-NNN: la secuencia reinicia cada año según el período facturado. */

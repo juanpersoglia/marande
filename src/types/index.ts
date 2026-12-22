@@ -100,6 +100,29 @@ export interface Evolucion {
   objetivos: string;
   /** Una vez guardada, la nota original no se edita: solo se agregan adendas. */
   addendas: EvolucionAddenda[];
+  /** Si la evolución se generó a partir de una reunión clínica. */
+  reunionId?: string;
+}
+
+/** Copia de una reunión volcada en la historia clínica de un paciente mencionado. */
+export interface ReunionCopia {
+  pacienteId: string;
+  evolucionId: string;
+  /** Texto copiado la última vez, para detectar cambios al editar la reunión. */
+  extracto: string;
+}
+
+export interface Reunion {
+  id: string; // REU-0001
+  fecha: string;
+  hora: string;
+  titulo: string;
+  participantes: string;
+  registradoPor: string;
+  /** Texto libre; los pacientes se mencionan con @Nombre Apellido. */
+  contenido: string;
+  acuerdos: string;
+  copias: ReunionCopia[];
 }
 
 export interface MedicacionHistorial {
@@ -156,6 +179,7 @@ export interface Database {
   facturacion: Facturacion[];
   areas: Area[];
   medicaciones: Medicacion[];
+  reuniones: Reunion[];
 }
 
 export type CollectionKey = keyof Database;
@@ -168,6 +192,7 @@ export const COLLECTION_KEYS: CollectionKey[] = [
   'facturacion',
   'areas',
   'medicaciones',
+  'reuniones',
 ];
 
 export const ESTADOS_PRESENTACION: EstadoPresentacion[] = ['Pendiente', 'Presentado', 'Liquidado'];

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ClipboardList, DatabaseBackup, HardDrive, LayoutDashboard, Menu, Receipt, Server, UsersRound, Users, X } from 'lucide-react';
+import { ClipboardList, DatabaseBackup, HardDrive, LayoutDashboard, Menu, MessagesSquare, Receipt, Server, UsersRound, Users, X } from 'lucide-react';
 import { cn, formatDate, todayISO } from '@/lib/format';
+import { useBackClose } from '@/lib/useBackClose';
 import { useData } from '@/store/DataContext';
 
 const NAV = [
   { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
   { to: '/pacientes', label: 'Pacientes', icon: Users },
   { to: '/evoluciones', label: 'Evoluciones', icon: ClipboardList },
+  { to: '/reuniones', label: 'Reuniones clínicas', icon: MessagesSquare },
   { to: '/talleres', label: 'Talleres', icon: UsersRound },
   { to: '/facturacion', label: 'Facturación', icon: Receipt },
   { to: '/datos', label: 'Datos y respaldo', icon: DatabaseBackup },
@@ -41,6 +43,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             key={to}
             to={to}
             end={end}
+            // Desde el menú móvil reemplaza la entrada del menú, así "atrás" vuelve a la página anterior.
+            replace={!!onNavigate}
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
@@ -72,6 +76,8 @@ export function Layout() {
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  useBackClose(open, () => setOpen(false), { guardUnload: false });
 
   useEffect(() => {
     window.scrollTo({ top: 0 });

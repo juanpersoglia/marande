@@ -2,7 +2,8 @@ import { addDays, formatPeriod, nowTime, parseISO, shiftPeriod, todayISO } from 
 import { nextFacturacionIds } from '@/services/ids';
 import { practicaDeEvolucion, valorSugerido } from '@/services/domain';
 import { normalizePaciente } from '@/data/normalize';
-import type { Area, Database, Evolucion, Facturacion, Medicacion, Paciente, Taller } from '@/types';
+import { extractoParaPaciente, notaDesdeReunion } from '@/services/mentions';
+import type { Area, Database, Evolucion, Facturacion, Medicacion, Paciente, Reunion, Taller } from '@/types';
 
 // Datos de ejemplo (ficticios). Las fechas se generan relativas a "hoy" para que el
 // dashboard, los vencimientos de CUD y la facturación del mes se vean siempre coherentes.
@@ -544,7 +545,41 @@ export function buildSeed(today = todayISO()): Database {
     };
   });
 
-  return { pacientes, evoluciones, talleres, facturacion, areas: AREAS, medicaciones };
+  // ----- Reunión clínica de ejemplo, con copias en la historia de los pacientes mencionados -----
+  const reunionBase = {
+    id: 'REU-0001',
+    fecha: addDays(today, -3),
+    hora: '13:00',
+    titulo: 'Reunión de equipo semanal',
+    participantes: [PROF.salas, PROF.aguirre, PROF.ponce, PROF.medina].join(', '),
+    registradoPor: PROF.salas,
+    contenido: [
+      'Se repasa la organización de los talleres de la semana y la cobertura de turnos durante las vacaciones.',
+      '@Mateo Gómez: el equipo observa mayor tolerancia a la espera en el taller de habilidades sociales. Se propone sumar una actividad grupal más por semana.',
+      '@Valentina Acosta: la familia comenta dificultades para dormir. Se sugiere consulta con su neuróloga y registrar horarios de sueño durante dos semanas.',
+    ].join('\n'),
+    acuerdos: [
+      'Llamar a la familia de @Valentina Acosta para coordinar la consulta.',
+      'Revisar el plan de trabajo de @Mateo Gómez en la próxima reunión.',
+    ].join('\n'),
+  };
+  const areaReuniones = AREAS.find((a) => a.nombre === 'Reuniones clínicas')!;
+  const copias: Reunion['copias'] = [];
+  for (const nombre of ['Mateo Gómez', 'Valentina Acosta']) {
+    const paciente = pacientes.find((p) => p.nombre === nombre);
+    if (!paciente) continue;
+    const extracto = extractoParaPaciente(reunionBase, paciente);
+    const evolucionId = `EVO-${String(evoluciones.length + 1).padStart(4, '0')}`;
+    evoluciones.push({
+      id: evolucionId, fecha: reunionBase.fecha, hora: reunionBase.hora, pacienteId: paciente.id, areaId: areaReuniones.id,
+      profesional: reunionBase.registradoPor, modalidad: 'Individual', nota: notaDesdeReunion(reunionBase, extracto),
+      objetivos: '', addendas: [], reunionId: reunionBase.id,
+    });
+    copias.push({ pacienteId: paciente.id, evolucionId, extracto });
+  }
+  const reuniones: Reunion[] = [{ ...reunionBase, copias }];
+
+  return { pacientes, evoluciones, talleres, facturacion, areas: AREAS, medicaciones, reuniones };
 }
 
 export const SEED_DESCRIPTION = `Datos ficticios de ejemplo (${formatPeriod(shiftPeriod(todayISO().slice(0, 7), -2))} a hoy).`;

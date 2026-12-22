@@ -163,6 +163,7 @@ export default function DatosPage() {
           <li>{db.talleres.length} talleres</li>
           <li>{db.facturacion.length} facturación</li>
           <li>{db.medicaciones.length} medicaciones</li>
+          <li>{db.reuniones.length} reuniones clínicas</li>
           <li>{db.areas.length} áreas</li>
         </ul>
       </div>

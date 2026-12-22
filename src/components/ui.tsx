@@ -1,6 +1,7 @@
 import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Search, X } from 'lucide-react';
 import { cn } from '@/lib/format';
+import { useBackClose } from '@/lib/useBackClose';
 
 // ---------- Botones ----------
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft';
@@ -248,6 +249,8 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
 export function Modal({
   open, onClose, title, description, children, footer, size = 'md',
 }: { open: boolean; onClose: () => void; title: string; description?: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  useBackClose(open, onClose);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

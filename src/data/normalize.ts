@@ -4,6 +4,8 @@ import type {
   Evolucion,
   Medicacion,
   Paciente,
+  Reunion,
+  ReunionCopia,
   Taller,
   TramiteEstado,
 } from '@/types';
@@ -105,6 +107,23 @@ export function normalizeEvolucion(raw: Partial<Evolucion> & { id: string }): Ev
     nota: asString(raw.nota),
     objetivos: asString(raw.objetivos),
     addendas: Array.isArray(raw.addendas) ? raw.addendas : [],
+    reunionId: raw.reunionId || undefined,
+  };
+}
+
+export function normalizeReunion(raw: Partial<Reunion> & { id: string }): Reunion {
+  return {
+    id: raw.id,
+    fecha: asString(raw.fecha),
+    hora: asString(raw.hora, '00:00'),
+    titulo: asString(raw.titulo),
+    participantes: asString(raw.participantes),
+    registradoPor: asString(raw.registradoPor),
+    contenido: asString(raw.contenido),
+    acuerdos: asString(raw.acuerdos),
+    copias: Array.isArray(raw.copias)
+      ? raw.copias.filter((c): c is ReunionCopia => !!c && typeof c.pacienteId === 'string' && typeof c.evolucionId === 'string')
+      : [],
   };
 }
 
@@ -149,5 +168,6 @@ export function normalizeDatabase(db: Partial<Database>): Database {
     facturacion: db.facturacion ?? [],
     areas: db.areas ?? [],
     medicaciones: (db.medicaciones ?? []).map((m) => normalizeMedicacion(m)),
+    reuniones: (db.reuniones ?? []).map((r) => normalizeReunion(r)),
   };
 }

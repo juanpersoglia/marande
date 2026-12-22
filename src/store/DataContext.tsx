@@ -10,9 +10,11 @@ import {
   nextFacturacionIds,
   nextMedicacionId,
   nextPacienteId,
+  nextReunionId,
   nextTallerId,
 } from '@/services/ids';
-import { nowTime, todayISO } from '@/lib/format';
+import { normalizeText, nowTime, todayISO } from '@/lib/format';
+import { extractoParaPaciente, notaDesdeReunion } from '@/services/mentions';
 import {
   COLLECTION_KEYS,
   type Area,
@@ -25,10 +27,20 @@ import {
   type Medicacion,
   type MotivoMedicacion,
   type Paciente,
+  type Reunion,
+  type ReunionCopia,
   type Taller,
 } from '@/types';
 
 type WithOptionalId<T extends { id: string }> = Omit<T, 'id'> & { id?: string };
+
+export const AREA_REUNIONES = 'Reuniones clínicas';
+
+export interface SaveReunionResult {
+  reunion: Reunion;
+  creadas: number;
+  actualizadas: number;
+}
 
 export type ImportMode = 'replace' | 'merge';
 export type ImportSummary = Partial<Record<CollectionKey, number>>;
@@ -57,13 +69,16 @@ interface DataContextValue {
   deleteFacturacion: (id: string) => Promise<void>;
   saveArea: (nombre: string, id?: string) => Promise<Area>;
   deleteArea: (id: string) => Promise<void>;
+  /** Guarda la reunión y copia el extracto a la historia clínica de los pacientes indicados. */
+  saveReunion: (r: WithOptionalId<Omit<Reunion, 'copias'>>, copiarA: string[]) => Promise<SaveReunionResult>;
+  deleteReunion: (id: string) => Promise<void>;
 
   importDatabase: (data: Partial<Database>, mode: ImportMode) => Promise<ImportSummary>;
   restoreDemoData: () => Promise<void>;
   clearAllData: () => Promise<void>;
 }
 
-const emptyDb: Database = { pacientes: [], evoluciones: [], talleres: [], facturacion: [], areas: [], medicaciones: [] };
+const emptyDb: Database = { pacientes: [], evoluciones: [], talleres: [], facturacion: [], areas: [], medicaciones: [], reuniones: [] };
 
 const DataContext = createContext<DataContextValue | null>(null);
 
@@ -169,6 +184,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         evoluciones: cur.evoluciones.filter((e) => e.pacienteId !== id),
         facturacion: cur.facturacion.filter((f) => f.pacienteId !== id),
         medicaciones: cur.medicaciones.filter((m) => m.pacienteId !== id),
+        reuniones: cur.reuniones.map((r) => ({ ...r, copias: r.copias.filter((c) => c.pacienteId !== id) })),
         talleres: cur.talleres.map((t) => (t.inscriptos.includes(id) ? { ...t, inscriptos: t.inscriptos.filter((x) => x !== id) } : t)),
       });
     },
@@ -312,6 +328,89 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [remove],
   );
 
+  const saveReunion: DataContextValue['saveReunion'] = useCallback(
+    async (r, copiarA) => {
+      const cur = dbRef.current;
+      const id = r.id ?? nextReunionId(cur.reuniones.map((x) => x.id));
+      const reunion = { ...r, id };
+      const previas = cur.reuniones.find((x) => x.id === id)?.copias ?? [];
+
+      let areas = cur.areas;
+      let area = areas.find((a) => normalizeText(a.nombre) === normalizeText(AREA_REUNIONES));
+      if (!area && copiarA.length) {
+        area = { id: nextAreaId(areas.map((a) => a.id)), nombre: AREA_REUNIONES };
+        areas = [...areas, area];
+      }
+
+      const evoluciones = [...cur.evoluciones];
+      const evoIds = evoluciones.map((e) => e.id);
+      // Las copias ya volcadas quedan en la historia aunque se deje de mencionar al paciente.
+      const copias: ReunionCopia[] = previas
+        .filter((c) => evoluciones.some((e) => e.id === c.evolucionId))
+        .map((c) => ({ ...c }));
+      let creadas = 0;
+      let actualizadas = 0;
+
+      for (const pacienteId of copiarA) {
+        const paciente = cur.pacientes.find((p) => p.id === pacienteId);
+        if (!paciente || !area) continue;
+        const extracto = extractoParaPaciente(reunion, paciente);
+        if (!extracto) continue;
+        const copia = copias.find((c) => c.pacienteId === pacienteId);
+        if (copia) {
+          if (copia.extracto === extracto) continue;
+          const idx = evoluciones.findIndex((e) => e.id === copia.evolucionId);
+          const evo = evoluciones[idx];
+          evoluciones[idx] = {
+            ...evo,
+            addendas: [
+              ...evo.addendas,
+              {
+                id: nextAddendaId(evo.addendas.map((a) => a.id)),
+                fecha: todayISO(),
+                hora: nowTime(),
+                profesional: reunion.registradoPor.trim(),
+                texto: `Se actualizó el acta de la reunión (${id}):\n\n${extracto}`,
+              },
+            ],
+          };
+          copia.extracto = extracto;
+          actualizadas++;
+        } else {
+          const evolucionId = nextEvolucionId(evoIds);
+          evoIds.push(evolucionId);
+          evoluciones.push(
+            normalizeEvolucion({
+              id: evolucionId,
+              fecha: reunion.fecha,
+              hora: reunion.hora,
+              pacienteId,
+              areaId: area.id,
+              profesional: reunion.registradoPor.trim(),
+              modalidad: 'Individual',
+              nota: notaDesdeReunion(reunion, extracto),
+              objetivos: '',
+              addendas: [],
+              reunionId: id,
+            }),
+          );
+          copias.push({ pacienteId, evolucionId, extracto });
+          creadas++;
+        }
+      }
+
+      const saved: Reunion = { ...reunion, copias };
+      const exists = cur.reuniones.some((x) => x.id === id);
+      await replaceCollections({
+        reuniones: exists ? cur.reuniones.map((x) => (x.id === id ? saved : x)) : [...cur.reuniones, saved],
+        evoluciones,
+        ...(areas !== cur.areas ? { areas } : {}),
+      });
+      return { reunion: saved, creadas, actualizadas };
+    },
+    [replaceCollections],
+  );
+
   const importDatabase: DataContextValue['importDatabase'] = useCallback(
     async (data, mode) => {
       const summary: ImportSummary = {};
@@ -373,6 +472,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       deleteFacturacion: (id) => remove('facturacion', id),
       saveArea,
       deleteArea,
+      saveReunion,
+      deleteReunion: (id) => remove('reuniones', id),
       importDatabase,
       restoreDemoData,
       clearAllData,
@@ -380,7 +481,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [
       status, error, repos, db, indexes, savePaciente, deletePaciente, saveEvolucion, addEvolucionAddenda, remove,
       saveTaller, deleteTaller, saveMedicacion, saveFacturacion, saveFacturaciones, setEstadoFacturacion,
-      saveArea, deleteArea, importDatabase, restoreDemoData, clearAllData,
+      saveArea, deleteArea, saveReunion, importDatabase, restoreDemoData, clearAllData,
     ],
   );
 

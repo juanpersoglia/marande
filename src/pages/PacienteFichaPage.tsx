@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ClipboardPlus, Pencil, Phone, Pill, Plus, Trash2, UsersRound } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, EmptyState, IconButton, PageHeader, ProgressBar, Tabs, TableWrap } from '@/components/ui';
 import { CudBadge, EstadoPacienteBadge, PresentacionBadge, TipoCoberturaBadge } from '@/components/badges';
@@ -11,16 +11,19 @@ import { PacienteFormModal } from '@/features/pacientes/PacienteForm';
 import { formatAge, formatCurrency, formatDate, formatDNI, formatPeriod, initials } from '@/lib/format';
 import { ocupacion, sortEvolucionesDesc, sumTotals, totalFacturar } from '@/services/domain';
 import { useData } from '@/store/DataContext';
+import { waitForLayersClosed } from '@/lib/useBackClose';
 import type { Medicacion } from '@/types';
 
 type Tab = 'datos' | 'evoluciones' | 'medicacion' | 'talleres' | 'facturacion';
+const TABS: Tab[] = ['datos', 'evoluciones', 'medicacion', 'talleres', 'facturacion'];
 
 export default function PacienteFichaPage() {
   const { id } = useParams<{ id: string }>();
   const { db, pacienteById, deletePaciente, deleteEvolucion, deleteMedicacion } = useData();
   const { toast, toastError, confirm } = useFeedback();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('datos');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'datos'));
   const [edit, setEdit] = useState(false);
   const [nuevaEvo, setNuevaEvo] = useState(false);
   const [medForm, setMedForm] = useState<Medicacion | 'new' | null>(null);
@@ -61,9 +64,10 @@ export default function PacienteFichaPage() {
     });
     if (!ok) return;
     try {
+      await waitForLayersClosed();
       await deletePaciente(paciente.id);
       toast('Paciente eliminado.');
-      navigate('/pacientes');
+      navigate('/pacientes', { replace: true });
     } catch (err) {
       toastError(err);
     }

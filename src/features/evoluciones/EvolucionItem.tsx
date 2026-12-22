@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquarePlus, Trash2, User } from 'lucide-react';
+import { MessageSquarePlus, MessagesSquare, Trash2, User } from 'lucide-react';
 import { Badge, Button, IconButton, Textarea } from '@/components/ui';
 import { ModalidadBadge } from '@/components/badges';
 import { useFeedback } from '@/components/feedback';
@@ -49,6 +49,11 @@ export function EvolucionItem({ evolucion: e, showPaciente = true, onDelete }: P
           <Badge tone="brand">{area?.nombre ?? 'Área eliminada'}</Badge>
           <ModalidadBadge modalidad={e.modalidad} />
           {taller && <Badge tone="neutral">{taller.nombre}</Badge>}
+          {e.reunionId && (
+            <Link to={`/reuniones?ver=${e.reunionId}`} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline">
+              <MessagesSquare className="size-3.5" />Ver reunión {e.reunionId}
+            </Link>
+          )}
         </div>
         <div className="no-print -mt-1 -mr-1 flex gap-0.5">
           <IconButton label="Agregar adenda" onClick={() => setAddendaOpen(true)}><MessageSquarePlus className="size-4" /></IconButton>

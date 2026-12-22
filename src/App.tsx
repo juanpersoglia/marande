@@ -7,6 +7,7 @@ import DashboardPage from '@/pages/DashboardPage';
 import PacientesPage from '@/pages/PacientesPage';
 import PacienteFichaPage from '@/pages/PacienteFichaPage';
 import EvolucionesPage from '@/pages/EvolucionesPage';
+import ReunionesPage from '@/pages/ReunionesPage';
 import TalleresPage from '@/pages/TalleresPage';
 import FacturacionPage from '@/pages/FacturacionPage';
 import DatosPage from '@/pages/DatosPage';
@@ -45,6 +46,7 @@ function Gate() {
         <Route path="pacientes" element={<PacientesPage />} />
         <Route path="pacientes/:id" element={<PacienteFichaPage />} />
         <Route path="evoluciones" element={<EvolucionesPage />} />
+        <Route path="reuniones" element={<ReunionesPage />} />
         <Route path="talleres" element={<TalleresPage />} />
         <Route path="facturacion" element={<FacturacionPage />} />
         <Route path="datos" element={<DatosPage />} />

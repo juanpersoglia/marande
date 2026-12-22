@@ -2,7 +2,7 @@ import { parseCSV, toCSV } from '@/lib/csv';
 import { formatAge, formatDate, normalizeText } from '@/lib/format';
 import { nextAreaId } from '@/services/ids';
 import { totalFacturar } from '@/services/domain';
-import { normalizeMedicacion, normalizePaciente, normalizeTaller } from '@/data/normalize';
+import { normalizeMedicacion, normalizePaciente, normalizeReunion, normalizeTaller } from '@/data/normalize';
 import {
   COLLECTION_KEYS,
   ESTADOS_PRESENTACION,
@@ -68,6 +68,7 @@ export const CSV_LABELS: Record<CollectionKey, string> = {
   facturacion: 'Facturación',
   areas: 'Áreas',
   medicaciones: 'Medicaciones',
+  reuniones: 'Reuniones clínicas',
 };
 
 const LIST_SEP = ' | ';
@@ -117,6 +118,11 @@ export function exportCollectionCSV(key: CollectionKey, db: Database, subset?: {
       return toCSV(
         ['ID', 'ID Paciente', 'Paciente', 'Droga', 'Presentación', 'Concentración', 'Dosis', 'Horarios', 'Fecha inicio', 'Observaciones', 'Activa'],
         db.medicaciones.map((m) => [m.id, m.pacienteId, pacienteNombre(m.pacienteId), m.droga, m.presentacion, m.concentracion, m.dosis, m.horarios, formatDateCsv(m.fechaInicio), m.observaciones, m.activo ? 'Sí' : 'No']),
+      );
+    case 'reuniones':
+      return toCSV(
+        ['ID Reunión', 'Fecha', 'Hora', 'Título', 'Participantes', 'Registrado por', 'Lo conversado', 'Acuerdos', 'Copiado a (IDs)'],
+        db.reuniones.map((r) => [r.id, formatDateCsv(r.fecha), r.hora, r.titulo, r.participantes, r.registradoPor, r.contenido, r.acuerdos, r.copias.map((c) => c.pacienteId).join(LIST_SEP)]),
       );
   }
 }
@@ -316,6 +322,26 @@ export function importCollectionCSV(key: CollectionKey, text: string, db: Databa
           result.items.push({ id: rec('ID Área', 'ID Area', 'ID') || '', nombre } satisfies Area);
           break;
         }
+        case 'reuniones': {
+          const fecha = parseDateLoose(rec('Fecha'));
+          if (!fecha) return fail('fecha faltante o inválida.');
+          const contenido = rec('Lo conversado', 'Contenido');
+          if (!contenido) return fail('falta lo conversado.');
+          // Al importar no se generan copias automáticas en las historias clínicas.
+          const item = normalizeReunion({
+            id: rec('ID Reunión', 'ID Reunion', 'ID') || '',
+            fecha,
+            hora: rec('Hora') || '00:00',
+            titulo: rec('Título', 'Titulo'),
+            participantes: rec('Participantes'),
+            registradoPor: rec('Registrado por'),
+            contenido,
+            acuerdos: rec('Acuerdos'),
+            copias: [],
+          });
+          result.items.push(item);
+          break;
+        }
       }
     } catch (err) {
       fail(err instanceof Error ? err.message : 'fila inválida.');
@@ -335,6 +361,7 @@ function assignMissingIds(key: CollectionKey, result: CsvImportResult, db: Datab
     facturacion: { prefix: 'FAC-', pad: 3 },
     areas: { prefix: 'ARE-', pad: 2 },
     medicaciones: { prefix: 'MED-', pad: 4 },
+    reuniones: { prefix: 'REU-', pad: 4 },
   };
   const items = result.items as { id: string; periodo?: string }[];
   const all = new Set<string>([...(db[key] as { id: string }[]).map((x) => x.id), ...items.map((x) => x.id).filter(Boolean), ...used]);
